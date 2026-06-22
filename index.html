@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NEXRA CAM — Professional Screen Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { inter: ['Inter', 'sans-serif'] },
+      colors: {
+        cream: { 50:'#FAFAF8', 100:'#F5F4F0', 200:'#EEECE6', 300:'#E2DED5' },
+        ink:   { 900:'#0D0D0F', 800:'#18181C', 700:'#252529', 600:'#35353C', 500:'#52525B' },
+        neo:   { green:'#00E87A', red:'#FF3B3B', blue:'#4F8EF7', amber:'#F5A623', purple:'#A855F7' }
+      },
+      backdropBlur: { xs:'2px' },
+      animation: {
+        'pulse-rec':'pulse-rec 1.4s ease-in-out infinite',
+        'ripple':'ripple 0.6s ease-out forwards',
+        'fade-in':'fade-in 0.35s ease',
+        'slide-up':'slide-up 0.4s cubic-bezier(0.22,1,0.36,1)',
+        'waveform':'waveform 1.2s ease-in-out infinite alternate',
+        'glow':'glow 2s ease-in-out infinite alternate',
+      },
+      keyframes: {
+        'pulse-rec':{'0%,100%':{'box-shadow':'0 0 0 0 rgba(255,59,59,0.6)'},'50%':{'box-shadow':'0 0 0 10px rgba(255,59,59,0)'}},
+        'ripple':{'0%':{'transform':'scale(0)','opacity':'1'},'100%':{'transform':'scale(3)','opacity':'0'}},
+        'fade-in':{'from':{'opacity':'0'},'to':{'opacity':'1'}},
+        'slide-up':{'from':{'opacity':'0','transform':'translateY(12px)'},'to':{'opacity':'1','transform':'translateY(0)'}},
+        'waveform':{'0%':{'height':'4px'},'100%':{'height':'24px'}},
+        'glow':{'0%':{'filter':'drop-shadow(0 0 4px rgba(0,232,122,0.5))'},'100%':{'filter':'drop-shadow(0 0 12px rgba(0,232,122,0.9))'}},
+      }
+    }
+  }
+}
+</script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { font-family: 'Inter', sans-serif; height: 100%; overflow: hidden; background: #F5F4F0; }
+
+/* ── Glassmorphism ── */
+.glass {
+  background: rgba(255,255,255,0.55);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.7);
+}
+.glass-dark {
+  background: rgba(13,13,15,0.72);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.glass-panel {
+  background: rgba(255,255,255,0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.6);
+}
+
+/* ── Recording pulse ── */
+@keyframes pulse-rec {
+  0%,100%{ box-shadow:0 0 0 0 rgba(255,59,59,.65); }
+  50%{ box-shadow:0 0 0 9px rgba(255,59,59,0); }
+}
+.rec-pulse { animation: pulse-rec 1.4s ease-in-out infinite; }
+
+/* ── Countdown ── */
+@keyframes countdown-pop {
+  0%{ transform:scale(0.4); opacity:0; }
+  40%{ transform:scale(1.15); opacity:1; }
+  80%{ transform:scale(1); opacity:1; }
+  100%{ transform:scale(0.9); opacity:0; }
+}
+.countdown-digit { animation: countdown-pop 0.9s ease forwards; }
+
+/* ── Ripple on clicks ── */
+@keyframes ripple-fx {
+  0%{ transform:translate(-50%,-50%) scale(0); opacity:.7; }
+  100%{ transform:translate(-50%,-50%) scale(4); opacity:0; }
+}
+.click-ripple {
+  position:fixed; width:48px; height:48px; border-radius:50%;
+  background:rgba(79,142,247,0.45); pointer-events:none; z-index:9999;
+  animation: ripple-fx 0.55s ease-out forwards;
+}
+
+/* ── Audio visualizer bars ── */
+.viz-bar {
+  width: 3px; border-radius: 2px;
+  background: linear-gradient(to top, #00E87A, #4F8EF7);
+  transition: height 0.08s ease;
+  min-height: 3px;
+}
+
+/* ── Waveform canvas ── */
+#vizCanvas { display:block; }
+
+/* ── PiP webcam ── */
+#pipContainer {
+  position:absolute; z-index:50;
+  cursor:grab; user-select:none;
+  transition: border-radius 0.3s ease;
+}
+#pipContainer:active{ cursor:grabbing; }
+#pipContainer.shape-circle{ border-radius:50%; overflow:hidden; }
+#pipContainer.shape-rect{ border-radius:12px; overflow:hidden; }
+#pipContainer.shape-sq{ border-radius:6px; overflow:hidden; }
+#pipVideo{ width:100%; height:100%; object-fit:cover; display:block; }
+.pip-resize-handle {
+  position:absolute; width:12px; height:12px;
+  background:#fff; border:2px solid #4F8EF7;
+  border-radius:3px; z-index:55; cursor:se-resize;
+  bottom:-5px; right:-5px;
+}
+
+/* ── Annotation canvas ── */
+#annotCanvas {
+  position:absolute; inset:0; z-index:40;
+  cursor:crosshair; touch-action:none;
+}
+#annotCanvas.eraser-mode { cursor:cell; }
+
+/* ── Trim slider ── */
+.trim-slider { -webkit-appearance:none; appearance:none; width:100%; height:5px;
+  background:transparent; outline:none; }
+.trim-slider::-webkit-slider-thumb {
+  -webkit-appearance:none; appearance:none;
+  width:16px; height:16px; border-radius:50%;
+  background:#4F8EF7; cursor:pointer; border:2px solid #fff;
+  box-shadow:0 1px 4px rgba(0,0,0,0.25);
+}
+.trim-slider::-moz-range-thumb {
+  width:16px; height:16px; border-radius:50%;
+  background:#4F8EF7; cursor:pointer; border:2px solid #fff;
+}
+
+/* ── Toolbar floating ── */
+#floatingToolbar {
+  position:fixed; bottom:32px; left:50%; transform:translateX(-50%);
+  display:none; z-index:200;
+  animation: slide-up 0.4s cubic-bezier(0.22,1,0.36,1);
+}
+
+/* ── Views ── */
+#dashView, #editorView, #countdownOverlay { transition: opacity 0.3s ease; }
+
+/* ── Badge ── */
+.privacy-badge {
+  background: linear-gradient(135deg,rgba(0,232,122,0.15),rgba(79,142,247,0.12));
+  border:1px solid rgba(0,232,122,0.3);
+}
+
+/* ── Timeline track ── */
+.timeline-track {
+  background: linear-gradient(90deg, rgba(79,142,247,0.2) var(--trim-start,0%), rgba(79,142,247,0.5) var(--trim-start,0%), rgba(79,142,247,0.5) var(--trim-end,100%), rgba(79,142,247,0.2) var(--trim-end,100%));
+}
+
+/* ── Tooltip ── */
+.tip { position:relative; }
+.tip:hover::after {
+  content:attr(data-tip);
+  position:absolute; bottom:110%; left:50%; transform:translateX(-50%);
+  background:#18181C; color:#fff; font-size:11px; padding:4px 8px;
+  border-radius:6px; white-space:nowrap; pointer-events:none;
+  animation: fade-in 0.2s ease;
+}
+
+/* ── Screen background pattern ── */
+.bg-grid {
+  background-image: radial-gradient(circle,rgba(0,0,0,0.06) 1px,transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{ width:5px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-thumb{ background:rgba(0,0,0,0.15); border-radius:10px; }
+
+/* ── Laser pointer ── */
+#laserDot {
+  position:fixed; pointer-events:none; z-index:9998;
+  width:18px; height:18px; border-radius:50%;
+  background:rgba(255,59,59,0.85);
+  box-shadow:0 0 12px 4px rgba(255,59,59,0.5);
+  transform:translate(-50%,-50%);
+  display:none;
+}
+
+/* ── Neon glow button ── */
+.btn-rec {
+  background:linear-gradient(135deg,#FF3B3B,#ff6b6b);
+  box-shadow:0 4px 20px rgba(255,59,59,0.4);
+  transition: all 0.2s ease;
+}
+.btn-rec:hover{ box-shadow:0 6px 28px rgba(255,59,59,0.6); transform:translateY(-1px); }
+.btn-green {
+  background:linear-gradient(135deg,#00E87A,#00c968);
+  box-shadow:0 4px 16px rgba(0,232,122,0.35);
+  transition:all 0.2s ease;
+}
+.btn-green:hover{ box-shadow:0 6px 22px rgba(0,232,122,0.5); transform:translateY(-1px); }
+
+/* ── Settings toggle ── */
+.toggle-switch { position:relative; width:40px; height:22px; }
+.toggle-switch input { opacity:0; width:0; height:0; }
+.toggle-track {
+  position:absolute; inset:0; border-radius:11px;
+  background:#DDD; cursor:pointer; transition:0.25s;
+}
+.toggle-track::after {
+  content:''; position:absolute; width:16px; height:16px;
+  border-radius:50%; background:#fff; top:3px; left:3px;
+  transition:0.25s; box-shadow:0 1px 4px rgba(0,0,0,0.2);
+}
+.toggle-switch input:checked + .toggle-track{ background:#00E87A; }
+.toggle-switch input:checked + .toggle-track::after{ transform:translateX(18px); }
+
+/* ── Annotations toolbar button ── */
+.annot-btn { transition:all 0.15s; }
+.annot-btn.active {
+  background:rgba(79,142,247,0.2);
+  border-color:rgba(79,142,247,0.6);
+  color:#4F8EF7;
+}
+
+/* ── Range input ── */
+input[type=range].vol-slider {
+  -webkit-appearance:none; appearance:none;
+  height:5px; border-radius:5px; outline:none;
+  background:linear-gradient(to right, #4F8EF7 var(--val,70%), #DDD var(--val,70%));
+  cursor:pointer;
+}
+input[type=range].vol-slider::-webkit-slider-thumb {
+  -webkit-appearance:none; appearance:none;
+  width:14px; height:14px; border-radius:50%;
+  background:#4F8EF7; border:2px solid #fff;
+  box-shadow:0 1px 4px rgba(0,0,0,0.2);
+}
+</style>
+</head>
+<body class="bg-grid bg-cream-100 select-none overflow-hidden" id="appBody">
+
+<!-- ══════════════════════════════════════════
+     LASER DOT
+═══════════════════════════════════════════ -->
+<div id="laserDot"></div>
+
+<!-- ══════════════════════════════════════════
+     COUNTDOWN OVERLAY
+═══════════════════════════════════════════ -->
+<div id="countdownOverlay" class="fixed inset-0 z-[500] flex-col items-center justify-center hidden"
+     style="background:rgba(13,13,15,0.85); backdrop-filter:blur(12px);">
+  <p class="text-cream-200 text-sm font-medium mb-4 tracking-widest uppercase opacity-70">Recording starts in</p>
+  <div id="countdownDigit" class="text-[10rem] font-extrabold text-white leading-none"></div>
+  <p class="text-cream-300 text-sm mt-6 opacity-50">Press <kbd class="bg-ink-700 px-2 py-0.5 rounded text-xs">Esc</kbd> to cancel</p>
+</div>
+
+<!-- ══════════════════════════════════════════
+     FLOATING ANNOTATION TOOLBAR (during record)
+═══════════════════════════════════════════ -->
+<div id="floatingToolbar">
+  <div class="glass-dark rounded-2xl px-4 py-2.5 flex items-center gap-2 shadow-2xl">
+    <!-- rec indicator -->
+    <div class="flex items-center gap-1.5 pr-3 border-r border-white/10">
+      <div class="w-2.5 h-2.5 rounded-full bg-neo-red rec-pulse"></div>
+      <span id="recTimerBadge" class="text-white text-xs font-mono font-semibold">00:00</span>
+    </div>
+    <!-- annotation tools -->
+    <button id="tbPen" class="annot-btn w-8 h-8 rounded-xl border border-white/10 flex items-center justify-center text-white/70 hover:text-white active tip" data-tip="Pen [D]">
+      <i data-lucide="pen-line" class="w-3.5 h-3.5"></i>
+    </button>
+    <button id="tbHighlight" class="annot-btn w-8 h-8 rounded-xl border border-white/10 flex items-center justify-center text-white/70 hover:text-white tip" data-tip="Highlight">
+      <i data-lucide="highlighter" class="w-3.5 h-3.5"></i>
+    </button>
+    <button id="tbArrow" class="annot-btn w-8 h-8 rounded-xl border border-white/10 flex items-center justify-center text-white/70 hover:text-white tip" data-tip="Arrow">
+      <i data-lucide="move-up-right" class="w-3.5 h-3.5"></i>
+    </button>
+    <button id="tbEraser" class="annot-btn w-8 h-8 rounded-xl border border-white/10 flex items-center justify-center text-white/70 hover:text-white tip" data-tip="Eraser">
+      <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+    </button>
+    <button id="tbLaser" class="annot-btn w-8 h-8 rounded-xl border border-white/10 flex items-center justify-center text-white/70 hover:text-white tip" data-tip="Laser">
+      <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+    </button>
+    <input type="color" id="tbColor" value="#4F8EF7" class="w-7 h-7 rounded-lg border border-white/20 cursor-pointer bg-transparent p-0.5 tip" data-tip="Color" />
+    <input type="range" id="tbSize" min="1" max="24" value="4" class="w-16 accent-blue-400 tip" data-tip="Size" />
+    <button id="tbClear" class="annot-btn w-8 h-8 rounded-xl border border-white/10 flex items-center justify-center text-white/70 hover:text-neo-red tip" data-tip="Clear">
+      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+    </button>
+    <div class="w-px h-5 bg-white/10"></div>
+    <!-- pause / stop -->
+    <button id="tbPause" class="annot-btn w-8 h-8 rounded-xl border border-white/10 flex items-center justify-center text-white/70 hover:text-neo-amber tip" data-tip="Pause [P]">
+      <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+    </button>
+    <button id="tbStop" class="btn-rec w-8 h-8 rounded-xl flex items-center justify-center text-white tip" data-tip="Stop [S]">
+      <i data-lucide="square" class="w-3.5 h-3.5 fill-white"></i>
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     DASHBOARD VIEW
+═══════════════════════════════════════════ -->
+<div id="dashView" class="flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- ── Header ── -->
+  <header class="glass flex items-center justify-between px-5 py-3 shrink-0 shadow-sm z-10">
+    <!-- Logo -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-neo-blue to-neo-purple flex items-center justify-center shadow-md">
+        <i data-lucide="video" class="w-4 h-4 text-white"></i>
+      </div>
+      <div>
+        <span class="font-extrabold text-ink-900 text-sm tracking-tight">NEXRA</span>
+        <span class="font-light text-ink-500 text-sm tracking-tight"> CAM</span>
+      </div>
+    </div>
+
+    <!-- Center: clock + rec status -->
+    <div class="flex items-center gap-4">
+      <span id="liveClock" class="font-mono text-xs text-ink-500 tabular-nums"></span>
+      <div class="privacy-badge flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-neo-green">
+        <i data-lucide="shield-check" class="w-3 h-3"></i>
+        100% Client-Side
+      </div>
+      <div id="storageBar" class="flex items-center gap-1.5 text-xs text-ink-500">
+        <i data-lucide="database" class="w-3 h-3"></i>
+        <span id="storageText">—</span>
+      </div>
+    </div>
+
+    <!-- Right: compat badge + hotkeys -->
+    <div class="flex items-center gap-2">
+      <div id="compatBadge" class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full"></div>
+      <button id="showHotkeys" class="glass-panel text-ink-600 text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 hover:text-ink-900 transition tip" data-tip="Hotkeys">
+        <i data-lucide="keyboard" class="w-3 h-3"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Main Content ── -->
+  <div class="flex flex-1 min-h-0 gap-0">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="glass w-[240px] shrink-0 flex flex-col gap-4 p-4 overflow-y-auto border-r border-white/50">
+
+      <!-- Mode selector -->
+      <div>
+        <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest mb-2">Capture Mode</p>
+        <div class="flex flex-col gap-1.5">
+          <button data-mode="screen" class="mode-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all text-ink-700 hover:bg-white/60">
+            <i data-lucide="monitor" class="w-4 h-4 text-neo-blue"></i> Screen Only
+          </button>
+          <button data-mode="camera" class="mode-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all text-ink-700 hover:bg-white/60">
+            <i data-lucide="camera" class="w-4 h-4 text-neo-purple"></i> Camera Only
+          </button>
+          <button data-mode="pip" class="mode-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all text-ink-700 hover:bg-white/60">
+            <i data-lucide="picture-in-picture-2" class="w-4 h-4 text-neo-green"></i> Screen + Cam (PiP)
+          </button>
+        </div>
+      </div>
+
+      <hr class="border-black/8" />
+
+      <!-- Resolution / FPS -->
+      <div>
+        <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest mb-2">Quality</p>
+        <label class="text-xs text-ink-600 mb-1 block">Resolution</label>
+        <select id="resSelect" class="glass-panel w-full text-sm rounded-xl px-3 py-1.5 text-ink-800 outline-none cursor-pointer mb-2 border border-white/60">
+          <option value="2160">4K Ultra HD</option>
+          <option value="1080" selected>1080p Full HD</option>
+          <option value="720">720p HD</option>
+          <option value="480">480p SD</option>
+        </select>
+        <label class="text-xs text-ink-600 mb-1 block">Frame Rate</label>
+        <select id="fpsSelect" class="glass-panel w-full text-sm rounded-xl px-3 py-1.5 text-ink-800 outline-none cursor-pointer border border-white/60">
+          <option value="60">60 FPS</option>
+          <option value="30" selected>30 FPS</option>
+          <option value="15">15 FPS</option>
+        </select>
+      </div>
+
+      <hr class="border-black/8" />
+
+      <!-- Audio -->
+      <div>
+        <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest mb-2">Audio</p>
+        <div class="flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-ink-700 flex items-center gap-1.5"><i data-lucide="monitor-speaker" class="w-3 h-3"></i> System Audio</span>
+            <label class="toggle-switch"><input type="checkbox" id="sysAudioToggle" checked /><span class="toggle-track"></span></label>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs text-ink-500">Volume</span>
+              <span id="sysVolLabel" class="text-xs font-mono text-ink-500">70%</span>
+            </div>
+            <input type="range" id="sysVolSlider" class="vol-slider w-full" min="0" max="100" value="70" style="--val:70%" />
+          </div>
+          <div class="flex items-center justify-between mt-1">
+            <span class="text-xs text-ink-700 flex items-center gap-1.5"><i data-lucide="mic" class="w-3 h-3"></i> Microphone</span>
+            <label class="toggle-switch"><input type="checkbox" id="micToggle" checked /><span class="toggle-track"></span></label>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs text-ink-500">Gain</span>
+              <span id="micVolLabel" class="text-xs font-mono text-ink-500">80%</span>
+            </div>
+            <input type="range" id="micVolSlider" class="vol-slider w-full" min="0" max="150" value="80" style="--val:53.3%" />
+          </div>
+        </div>
+
+        <!-- Audio Visualizer -->
+        <div class="mt-3 rounded-xl overflow-hidden glass-panel p-2" style="height:56px;">
+          <canvas id="vizCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <hr class="border-black/8" />
+
+      <!-- PiP controls (shown when pip mode) -->
+      <div id="pipControls" class="hidden">
+        <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest mb-2">Webcam PiP</p>
+        <label class="text-xs text-ink-600 mb-1 block">Shape</label>
+        <div class="flex gap-1.5">
+          <button data-shape="circle" class="pip-shape flex-1 text-xs py-1 rounded-lg glass-panel text-ink-700 hover:bg-white/70 transition">Circle</button>
+          <button data-shape="rect" class="pip-shape flex-1 text-xs py-1 rounded-lg glass-panel text-ink-700 hover:bg-white/70 transition">Rounded</button>
+          <button data-shape="sq" class="pip-shape flex-1 text-xs py-1 rounded-lg glass-panel text-ink-700 hover:bg-white/70 transition">Square</button>
+        </div>
+        <div class="flex items-center justify-between mt-2">
+          <span class="text-xs text-ink-600">Blur BG</span>
+          <label class="toggle-switch"><input type="checkbox" id="blurBgToggle" /><span class="toggle-track"></span></label>
+        </div>
+      </div>
+
+      <!-- Visual FX -->
+      <div>
+        <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest mb-2">Visual FX</p>
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-ink-700 flex items-center gap-1.5"><i data-lucide="mouse-pointer-click" class="w-3 h-3"></i> Click Ripple</span>
+            <label class="toggle-switch"><input type="checkbox" id="rippleToggle" checked /><span class="toggle-track"></span></label>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-ink-700 flex items-center gap-1.5"><i data-lucide="mouse-pointer-2" class="w-3 h-3"></i> Cursor FX</span>
+            <label class="toggle-switch"><input type="checkbox" id="cursorFxToggle" /><span class="toggle-track"></span></label>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-ink-700 flex items-center gap-1.5"><i data-lucide="type" class="w-3 h-3"></i> Watermark</span>
+            <label class="toggle-switch"><input type="checkbox" id="watermarkToggle" /><span class="toggle-track"></span></label>
+          </div>
+        </div>
+        <input id="watermarkText" type="text" placeholder="Watermark text…" value="NEXRA CAM"
+               class="mt-2 glass-panel w-full text-xs px-3 py-1.5 rounded-xl border border-white/60 outline-none text-ink-700" />
+      </div>
+
+      <!-- Export filename -->
+      <div>
+        <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest mb-2">Export</p>
+        <input id="filenameInput" type="text" value="nexra-recording"
+               class="glass-panel w-full text-xs px-3 py-1.5 rounded-xl border border-white/60 outline-none text-ink-700" />
+        <p class="text-[10px] text-ink-400 mt-1">Saved as .webm</p>
+      </div>
+
+    </aside>
+
+    <!-- CENTER: Preview -->
+    <main class="flex-1 flex flex-col items-center justify-center relative overflow-hidden p-6 gap-4">
+
+      <!-- Preview container -->
+      <div id="previewContainer" class="relative rounded-2xl overflow-hidden shadow-2xl bg-ink-900 flex items-center justify-center"
+           style="width:100%;max-width:960px;aspect-ratio:16/9;">
+
+        <!-- idle placeholder -->
+        <div id="previewPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center z-10">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-neo-blue/30 to-neo-purple/30 flex items-center justify-center border border-white/10">
+            <i data-lucide="video" class="w-8 h-8 text-white/40"></i>
+          </div>
+          <p class="text-white/50 text-sm font-medium">Select a mode and hit Record</p>
+          <p class="text-white/25 text-xs">Your preview will appear here</p>
+        </div>
+
+        <!-- Live preview video (screen / camera) -->
+        <video id="previewVideo" class="absolute inset-0 w-full h-full object-contain hidden" autoplay muted playsinline></video>
+
+        <!-- PiP webcam overlay -->
+        <div id="pipContainer" class="hidden" style="width:180px;height:135px;bottom:16px;right:16px;position:absolute;">
+          <video id="pipVideo" autoplay muted playsinline></video>
+          <div class="pip-resize-handle" id="pipResizeHandle"></div>
+          <!-- border glow -->
+          <div class="absolute inset-0 rounded-[inherit] ring-2 ring-neo-blue/50 pointer-events-none"></div>
+        </div>
+
+        <!-- Annotation canvas -->
+        <canvas id="annotCanvas" class="hidden pointer-events-none"></canvas>
+
+        <!-- Recording badge overlay -->
+        <div id="recBadge" class="hidden absolute top-3 left-3 flex items-center gap-1.5 bg-neo-red/90 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-lg">
+          <div class="w-1.5 h-1.5 rounded-full bg-white rec-pulse"></div>
+          <span id="recTimer">00:00</span>
+        </div>
+
+        <!-- Cursor highlight dot (canvas FX) -->
+        <canvas id="cursorCanvas" class="absolute inset-0 w-full h-full pointer-events-none hidden" style="z-index:35;"></canvas>
+
+        <!-- Watermark overlay -->
+        <div id="watermarkOverlay" class="hidden absolute bottom-4 left-4 text-white/25 text-xs font-semibold pointer-events-none select-none" style="z-index:36;"></div>
+      </div>
+
+      <!-- Record Controls -->
+      <div class="flex items-center gap-3">
+        <button id="btnRecord" class="btn-rec text-white font-semibold text-sm px-6 py-2.5 rounded-2xl flex items-center gap-2 shadow-lg">
+          <i data-lucide="circle" class="w-4 h-4 fill-white"></i>
+          Record
+        </button>
+        <button id="btnPause" class="glass-panel hidden text-ink-700 font-medium text-sm px-5 py-2.5 rounded-2xl flex items-center gap-2 border border-white/60">
+          <i data-lucide="pause" class="w-4 h-4"></i>
+          Pause
+        </button>
+        <button id="btnStop" class="glass-panel hidden text-ink-700 font-medium text-sm px-5 py-2.5 rounded-2xl flex items-center gap-2 border border-white/60">
+          <i data-lucide="square" class="w-4 h-4 fill-ink-700"></i>
+          Stop
+        </button>
+        <button id="btnScreenshot" class="glass-panel text-ink-600 text-sm px-4 py-2.5 rounded-2xl flex items-center gap-2 border border-white/60 hover:text-ink-900 transition tip" data-tip="Screenshot [Alt+C]">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+        </button>
+        <!-- countdown select -->
+        <select id="countdownSel" class="glass-panel text-xs text-ink-600 px-3 py-2 rounded-xl border border-white/60 outline-none cursor-pointer">
+          <option value="0">No Countdown</option>
+          <option value="3" selected>3s Countdown</option>
+          <option value="5">5s Countdown</option>
+        </select>
+      </div>
+
+      <!-- Status row -->
+      <div id="statusRow" class="flex items-center gap-3 text-xs text-ink-400">
+        <span id="statusText">Ready — Choose a mode to begin</span>
+        <span>·</span>
+        <span id="chunkStatus">Chunks: 0</span>
+        <span>·</span>
+        <span id="bitrateStatus">Bitrate: —</span>
+      </div>
+
+    </main>
+
+    <!-- RIGHT SIDEBAR: Transcript / Recovery -->
+    <aside class="glass w-[220px] shrink-0 flex flex-col gap-3 p-4 overflow-y-auto border-l border-white/50">
+
+      <!-- Live transcript -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest">Live Transcript</p>
+          <label class="toggle-switch scale-90"><input type="checkbox" id="transcriptToggle" /><span class="toggle-track"></span></label>
+        </div>
+        <div id="transcriptBox" class="glass-panel rounded-xl p-2.5 text-xs text-ink-600 leading-relaxed overflow-y-auto h-40">
+          <span class="text-ink-400 italic">Transcript will appear here…</span>
+        </div>
+      </div>
+
+      <hr class="border-black/8" />
+
+      <!-- Recovery -->
+      <div>
+        <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest mb-2">Auto-Recovery</p>
+        <div id="recoveryStatus" class="glass-panel rounded-xl p-2.5 text-xs text-ink-500 flex items-center gap-2">
+          <i data-lucide="hard-drive" class="w-3 h-3 shrink-0"></i>
+          <span id="recoveryText">No saved chunks</span>
+        </div>
+        <button id="btnRecover" class="hidden mt-2 w-full text-xs py-1.5 rounded-xl btn-green text-white font-medium flex items-center justify-center gap-1">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Recover Recording
+        </button>
+      </div>
+
+      <hr class="border-black/8" />
+
+      <!-- Hotkeys reference -->
+      <div>
+        <p class="text-ink-500 text-[10px] uppercase font-semibold tracking-widest mb-2">Hotkeys</p>
+        <div class="flex flex-col gap-1.5 text-xs text-ink-600">
+          <div class="flex justify-between"><kbd class="bg-ink-100 px-1.5 rounded text-[10px]">R</kbd><span>Start Record</span></div>
+          <div class="flex justify-between"><kbd class="bg-ink-100 px-1.5 rounded text-[10px]">S</kbd><span>Stop</span></div>
+          <div class="flex justify-between"><kbd class="bg-ink-100 px-1.5 rounded text-[10px]">P</kbd><span>Pause</span></div>
+          <div class="flex justify-between"><kbd class="bg-ink-100 px-1.5 rounded text-[10px]">D</kbd><span>Draw Mode</span></div>
+          <div class="flex justify-between"><kbd class="bg-ink-100 px-1.5 rounded text-[10px]">L</kbd><span>Laser</span></div>
+          <div class="flex justify-between"><kbd class="bg-ink-100 px-1.5 rounded text-[10px]">Esc</kbd><span>Cancel / Clear</span></div>
+          <div class="flex justify-between"><kbd class="bg-ink-100 px-1.5 rounded text-[10px]">Alt+C</kbd><span>Screenshot</span></div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     EDITOR VIEW
+═══════════════════════════════════════════ -->
+<div id="editorView" class="fixed inset-0 z-[300] hidden flex-col bg-ink-900 text-white" style="animation: fade-in 0.3s ease;">
+
+  <!-- Editor header -->
+  <header class="flex items-center justify-between px-6 py-4 border-b border-white/10 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-neo-blue to-neo-purple flex items-center justify-center">
+        <i data-lucide="scissors" class="w-3.5 h-3.5 text-white"></i>
+      </div>
+      <span class="font-semibold text-sm">NEXRA Editor</span>
+      <span class="text-white/30 text-xs">— Trim & Export</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btnExportGif" class="text-xs px-4 py-1.5 rounded-xl border border-white/20 text-white/70 hover:text-white hover:border-white/40 transition flex items-center gap-1.5">
+        <i data-lucide="image" class="w-3 h-3"></i> Export GIF
+      </button>
+      <button id="btnDownload" class="btn-green text-white text-xs font-semibold px-5 py-1.5 rounded-xl flex items-center gap-1.5">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i> Download WebM
+      </button>
+      <button id="btnNewRec" class="text-xs px-4 py-1.5 rounded-xl border border-white/20 text-white/70 hover:text-white transition flex items-center gap-1.5">
+        <i data-lucide="plus" class="w-3 h-3"></i> New Recording
+      </button>
+    </div>
+  </header>
+
+  <!-- Editor body -->
+  <div class="flex flex-1 min-h-0 gap-0">
+
+    <!-- Video player area -->
+    <div class="flex-1 flex flex-col items-center justify-center p-6 gap-4 relative">
+      <div class="relative rounded-2xl overflow-hidden bg-black shadow-2xl" style="max-width:800px;width:100%;aspect-ratio:16/9;">
+        <video id="editorVideo" class="w-full h-full object-contain" controls></video>
+        <!-- speed badge -->
+        <div class="absolute bottom-12 right-3 glass-dark rounded-lg px-2 py-1 text-xs flex items-center gap-1.5">
+          <i data-lucide="gauge" class="w-3 h-3 text-neo-blue"></i>
+          <select id="speedSelect" class="bg-transparent outline-none text-white text-xs cursor-pointer">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1.0×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2.0×</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Editor right panel -->
+    <aside class="w-[280px] shrink-0 border-l border-white/10 flex flex-col gap-4 p-5 overflow-y-auto">
+
+      <!-- Trim -->
+      <div>
+        <p class="text-[10px] uppercase font-semibold text-white/40 tracking-widest mb-3">Trim</p>
+        <div class="glass-dark rounded-xl p-3 relative" style="height:56px; overflow:hidden;">
+          <div class="timeline-track w-full h-full rounded-lg" id="timelineTrack"></div>
+          <!-- visual handles overlay -->
+          <div id="trimHandleStart" class="absolute left-0 top-0 h-full w-2.5 bg-neo-blue cursor-ew-resize rounded-l-lg" style="left:0%"></div>
+          <div id="trimHandleEnd" class="absolute right-0 top-0 h-full w-2.5 bg-neo-blue cursor-ew-resize rounded-r-lg" style="right:0%"></div>
+        </div>
+        <div class="mt-2">
+          <label class="text-xs text-white/50 mb-1 block">Start: <span id="trimStartLabel">0.0s</span></label>
+          <input type="range" id="trimStart" class="trim-slider" min="0" max="100" value="0" step="0.1" />
+        </div>
+        <div class="mt-2">
+          <label class="text-xs text-white/50 mb-1 block">End: <span id="trimEndLabel">—</span></label>
+          <input type="range" id="trimEnd" class="trim-slider" min="0" max="100" value="100" step="0.1" />
+        </div>
+        <button id="btnApplyTrim" class="mt-3 w-full text-xs py-2 rounded-xl bg-neo-blue/20 border border-neo-blue/40 text-neo-blue font-medium hover:bg-neo-blue/30 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="scissors" class="w-3 h-3"></i> Apply Trim
+        </button>
+      </div>
+
+      <hr class="border-white/10" />
+
+      <!-- Intro / outro overlays -->
+      <div>
+        <p class="text-[10px] uppercase font-semibold text-white/40 tracking-widest mb-3">Text Overlays</p>
+        <input id="introText" type="text" placeholder="Intro text…"
+               class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none mb-2 placeholder:text-white/25" />
+        <input id="outroText" type="text" placeholder="Outro text…"
+               class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none placeholder:text-white/25" />
+      </div>
+
+      <hr class="border-white/10" />
+
+      <!-- File info -->
+      <div>
+        <p class="text-[10px] uppercase font-semibold text-white/40 tracking-widest mb-3">File Info</p>
+        <div class="flex flex-col gap-1.5 text-xs text-white/60">
+          <div class="flex justify-between"><span>Duration</span><span id="infoDuration" class="font-mono text-white/80">—</span></div>
+          <div class="flex justify-between"><span>File Size</span><span id="infoSize" class="font-mono text-white/80">—</span></div>
+          <div class="flex justify-between"><span>Format</span><span class="font-mono text-white/80">WebM / VP9</span></div>
+          <div class="flex justify-between"><span>Chunks saved</span><span id="infoChunks" class="font-mono text-white/80">—</span></div>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     HOTKEYS MODAL
+═══════════════════════════════════════════ -->
+<div id="hotkeysModal" class="fixed inset-0 z-[400] hidden items-center justify-center" style="background:rgba(13,13,15,0.7);backdrop-filter:blur(8px);">
+  <div class="glass rounded-2xl p-6 w-80 shadow-2xl animate-slide-up">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-semibold text-ink-900 text-sm">Keyboard Shortcuts</h3>
+      <button id="closeHotkeys" class="text-ink-400 hover:text-ink-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div class="grid grid-cols-2 gap-y-2 text-xs text-ink-600">
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">R</kbd><span>Start Recording</span>
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">S</kbd><span>Stop Recording</span>
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">P</kbd><span>Pause / Resume</span>
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">D</kbd><span>Toggle Draw Mode</span>
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">L</kbd><span>Laser Pointer</span>
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">Esc</kbd><span>Cancel / Clear</span>
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">Alt+C</kbd><span>Screenshot</span>
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">Alt+S</kbd><span>Start (Alt)</span>
+      <kbd class="bg-ink-100 px-2 py-0.5 rounded w-fit">Alt+X</kbd><span>Stop (Alt)</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT ENGINE
+═══════════════════════════════════════════ -->
+<script>
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   NEXRA CAM  — Main Application Script
+   Single-file, 100% client-side
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+'use strict';
+
+// ── Init Lucide Icons ──
+document.addEventListener('DOMContentLoaded', () => {
+  lucide.createIcons();
+  NexraApp.init();
+});
+
+class NexraApp {
+  static state = {
+    mode: 'screen',       // screen | camera | pip
+    recording: false,
+    paused: false,
+    drawMode: false,
+    laserMode: false,
+    currentTool: 'pen',   // pen | highlight | arrow | eraser | laser
+    drawColor: '#4F8EF7',
+    drawSize: 4,
+    screenStream: null,
+    cameraStream: null,
+    mixedStream: null,
+    mediaRecorder: null,
+    chunks: [],
+    chunkCount: 0,
+    recordingBlob: null,
+    recordingUrl: null,
+    recStartTime: null,
+    recTimerInterval: null,
+    recSeconds: 0,
+    audioCtx: null,
+    micGain: null,
+    sysGain: null,
+    analyser: null,
+    vizAnimId: null,
+    recognition: null,
+    transcribing: false,
+    countdown: null,
+    db: null,
+    idb_key: 'nexra_chunks',
+    pipDragging: false,
+    pipResizing: false,
+    pipStartX: 0, pipStartY: 0,
+    pipStartW: 0, pipStartH: 0,
+    pipLeft: 0, pipTop: 0,
+    arrowStart: null,
+    isDrawing: false,
+    annotSnapshot: null,
+    cursorFxAnimId: null,
+    recovering: false,
+  };
+
+  static init() {
+    this.checkCompat();
+    this.setupClock();
+    this.setupModeButtons();
+    this.setupAudioUI();
+    this.setupPipUI();
+    this.setupAnnotUI();
+    this.setupRecordButtons();
+    this.setupEditorUI();
+    this.setupHotkeys();
+    this.setupRipple();
+    this.openDB();
+    this.updateStorage();
+    this.setupTranscript();
+    this.loadVizCanvas();
+    window.addEventListener('beforeunload', e => {
+      if (this.state.recording) { e.preventDefault(); e.returnValue = ''; }
+    });
+  }
+
+  // ── COMPAT CHECK ──
+  static checkCompat() {
+    const badge = document.getElementById('compatBadge');
+    const ok = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+    badge.innerHTML = ok
+      ? `<i data-lucide="check-circle" class="w-3 h-3 text-neo-green"></i><span class="text-neo-green">Browser Ready</span>`
+      : `<i data-lucide="alert-triangle" class="w-3 h-3 text-neo-amber"></i><span class="text-neo-amber">Limited Support</span>`;
+    lucide.createIcons();
+  }
+
+  // ── LIVE CLOCK ──
+  static setupClock() {
+    const el = document.getElementById('liveClock');
+    const tick = () => {
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+    };
+    tick(); setInterval(tick, 1000);
+  }
+
+  // ── MODE BUTTONS ──
+  static setupModeButtons() {
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('bg-white/80','shadow-md','text-ink-900'));
+        btn.classList.add('bg-white/80','shadow-md','text-ink-900');
+        this.state.mode = btn.dataset.mode;
+        document.getElementById('pipControls').classList.toggle('hidden', this.state.mode !== 'pip');
+        this.setStatus(`Mode: ${btn.textContent.trim()}`);
+      });
+    });
+    // default highlight
+    document.querySelector('[data-mode="screen"]').click();
+  }
+
+  // ── AUDIO UI ──
+  static setupAudioUI() {
+    const sysVol = document.getElementById('sysVolSlider');
+    const micVol = document.getElementById('micVolSlider');
+    sysVol.addEventListener('input', () => {
+      const v = sysVol.value;
+      document.getElementById('sysVolLabel').textContent = v+'%';
+      sysVol.style.setProperty('--val', v+'%');
+      if (this.state.sysGain) this.state.sysGain.gain.value = v / 100;
+    });
+    micVol.addEventListener('input', () => {
+      const v = micVol.value;
+      document.getElementById('micVolLabel').textContent = Math.round(v/150*100)+'%';
+      micVol.style.setProperty('--val', (v/150*100)+'%');
+      if (this.state.micGain) this.state.micGain.gain.value = v / 100;
+    });
+  }
+
+  // ── PIP UI ──
+  static setupPipUI() {
+    document.querySelectorAll('.pip-shape').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.pip-shape').forEach(b => b.classList.remove('bg-white/70','font-semibold'));
+        btn.classList.add('bg-white/70','font-semibold');
+        const pip = document.getElementById('pipContainer');
+        pip.className = pip.className.replace(/shape-\w+/g,'');
+        pip.classList.add(`shape-${btn.dataset.shape}`);
+      });
+    });
+    document.querySelector('[data-shape="circle"]').click();
+
+    // blur bg toggle
+    document.getElementById('blurBgToggle').addEventListener('change', e => {
+      document.getElementById('pipVideo').style.filter = e.target.checked ? 'blur(8px) brightness(0.9)' : '';
+    });
+
+    // Drag PiP
+    const pip = document.getElementById('pipContainer');
+    pip.addEventListener('mousedown', e => {
+      if (e.target.id === 'pipResizeHandle') return;
+      this.state.pipDragging = true;
+      this.state.pipStartX = e.clientX - pip.offsetLeft;
+      this.state.pipStartY = e.clientY - pip.offsetTop;
+      e.preventDefault();
+    });
+    document.addEventListener('mousemove', e => {
+      if (this.state.pipDragging) {
+        const parent = document.getElementById('previewContainer');
+        const pr = parent.getBoundingClientRect();
+        let nx = e.clientX - pr.left - this.state.pipStartX + pip.offsetLeft;
+        let ny = e.clientY - pr.top - this.state.pipStartY + pip.offsetTop;
+        nx = Math.max(0, Math.min(pr.width - pip.offsetWidth, nx));
+        ny = Math.max(0, Math.min(pr.height - pip.offsetHeight, ny));
+        pip.style.left = nx+'px'; pip.style.top = ny+'px';
+        pip.style.right=''; pip.style.bottom='';
+        this.state.pipStartX = e.clientX - pr.left - nx;
+        this.state.pipStartY = e.clientY - pr.top - ny;
+      }
+      if (this.state.pipResizing) {
+        const nw = Math.max(80, e.clientX - pip.getBoundingClientRect().left);
+        const nh = Math.max(60, e.clientY - pip.getBoundingClientRect().top);
+        pip.style.width = nw+'px'; pip.style.height = nh+'px';
+      }
+    });
+    document.addEventListener('mouseup', () => {
+      this.state.pipDragging = false;
+      this.state.pipResizing = false;
+    });
+    document.getElementById('pipResizeHandle').addEventListener('mousedown', e => {
+      this.state.pipResizing = true;
+      e.stopPropagation();
+      e.preventDefault();
+    });
+  }
+
+  // ── ANNOTATION UI ──
+  static setupAnnotUI() {
+    const tools = ['tbPen','tbHighlight','tbArrow','tbEraser','tbLaser'];
+    tools.forEach(id => {
+      document.getElementById(id).addEventListener('click', () => {
+        tools.forEach(t => document.getElementById(t).classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        const map = { tbPen:'pen', tbHighlight:'highlight', tbArrow:'arrow', tbEraser:'eraser', tbLaser:'laser' };
+        this.state.currentTool = map[id];
+        this.state.laserMode = (id === 'tbLaser');
+        this.state.drawMode = (id !== 'tbLaser');
+        const canvas = document.getElementById('annotCanvas');
+        canvas.classList.toggle('eraser-mode', id === 'tbEraser');
+        document.getElementById('laserDot').style.display = this.state.laserMode ? 'block' : 'none';
+      });
+    });
+    document.getElementById('tbColor').addEventListener('input', e => { this.state.drawColor = e.target.value; });
+    document.getElementById('tbSize').addEventListener('input', e => { this.state.drawSize = +e.target.value; });
+    document.getElementById('tbClear').addEventListener('click', () => {
+      const canvas = document.getElementById('annotCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+    });
+    document.getElementById('tbPause').addEventListener('click', () => this.togglePause());
+    document.getElementById('tbStop').addEventListener('click', () => this.stopRecording());
+
+    // Canvas draw events
+    const canvas = document.getElementById('annotCanvas');
+    let lastX=0, lastY=0;
+
+    canvas.addEventListener('mousedown', e => {
+      if (!this.state.drawMode && !this.state.laserMode) return;
+      this.state.isDrawing = true;
+      const r = canvas.getBoundingClientRect();
+      lastX = (e.clientX - r.left) * (canvas.width / r.width);
+      lastY = (e.clientY - r.top)  * (canvas.height / r.height);
+      if (this.state.currentTool === 'arrow') {
+        this.state.arrowStart = { x: lastX, y: lastY };
+        this.state.annotSnapshot = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
+      }
+    });
+    canvas.addEventListener('mousemove', e => {
+      const r = canvas.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (canvas.width / r.width);
+      const y = (e.clientY - r.top)  * (canvas.height / r.height);
+
+      // Laser
+      if (this.state.laserMode) {
+        const dot = document.getElementById('laserDot');
+        dot.style.left = e.clientX+'px'; dot.style.top = e.clientY+'px';
+        return;
+      }
+      if (!this.state.isDrawing) return;
+
+      const ctx = canvas.getContext('2d');
+      if (this.state.currentTool === 'arrow' && this.state.arrowStart) {
+        ctx.putImageData(this.state.annotSnapshot, 0, 0);
+        this.drawArrow(ctx, this.state.arrowStart.x, this.state.arrowStart.y, x, y);
+      } else if (this.state.currentTool === 'eraser') {
+        ctx.clearRect(x - this.state.drawSize*2, y - this.state.drawSize*2, this.state.drawSize*4, this.state.drawSize*4);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(x, y);
+        ctx.strokeStyle = this.state.currentTool === 'highlight'
+          ? this.state.drawColor + '55' : this.state.drawColor;
+        ctx.lineWidth = this.state.currentTool === 'highlight' ? this.state.drawSize * 5 : this.state.drawSize;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalCompositeOperation = this.state.currentTool === 'eraser' ? 'destination-out' : 'source-over';
+        ctx.stroke();
+      }
+      lastX = x; lastY = y;
+    });
+    canvas.addEventListener('mouseup', () => {
+      this.state.isDrawing = false;
+      this.state.arrowStart = null;
+    });
+    canvas.addEventListener('mouseleave', () => {
+      this.state.isDrawing = false;
+      document.getElementById('laserDot').style.display = 'none';
+    });
+  }
+
+  static drawArrow(ctx, x1, y1, x2, y2) {
+    const angle = Math.atan2(y2-y1, x2-x1);
+    const size = 14;
+    ctx.beginPath();
+    ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+    ctx.strokeStyle = this.state.drawColor;
+    ctx.lineWidth = this.state.drawSize;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2,y2);
+    ctx.lineTo(x2 - size*Math.cos(angle - Math.PI/6), y2 - size*Math.sin(angle - Math.PI/6));
+    ctx.lineTo(x2 - size*Math.cos(angle + Math.PI/6), y2 - size*Math.sin(angle + Math.PI/6));
+    ctx.closePath();
+    ctx.fillStyle = this.state.drawColor;
+    ctx.fill();
+  }
+
+  // ── RECORD BUTTONS ──
+  static setupRecordButtons() {
+    document.getElementById('btnRecord').addEventListener('click', () => this.startWithCountdown());
+    document.getElementById('btnPause').addEventListener('click', () => this.togglePause());
+    document.getElementById('btnStop').addEventListener('click', () => this.stopRecording());
+    document.getElementById('btnScreenshot').addEventListener('click', () => this.takeScreenshot());
+  }
+
+  // ── COUNTDOWN ──
+  static startWithCountdown() {
+    const secs = parseInt(document.getElementById('countdownSel').value);
+    if (secs === 0) { this.startRecording(); return; }
+    const overlay = document.getElementById('countdownOverlay');
+    const digit = document.getElementById('countdownDigit');
+    overlay.classList.remove('hidden');
+    overlay.classList.add('flex');
+    let count = secs;
+    const show = () => {
+      digit.className = 'text-[10rem] font-extrabold text-white leading-none countdown-digit';
+      digit.textContent = count;
+      void digit.offsetWidth; // reflow for re-animation
+      digit.className = 'text-[10rem] font-extrabold text-white leading-none countdown-digit';
+    };
+    show();
+    const interval = setInterval(() => {
+      count--;
+      if (count <= 0) {
+        clearInterval(interval);
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+        this.startRecording();
+      } else show();
+    }, 1000);
+    this.state.countdown = interval;
+    // Esc to cancel
+    const esc = e => {
+      if (e.key === 'Escape') {
+        clearInterval(interval);
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+        document.removeEventListener('keydown', esc);
+      }
+    };
+    document.addEventListener('keydown', esc);
+  }
+
+  // ── START RECORDING ──
+  static async startRecording() {
+    const s = this.state;
+    const res = document.getElementById('resSelect').value;
+    const fps = document.getElementById('fpsSelect').value;
+    const vidConstraints = { width: { ideal: +res * 16/9 }, height: { ideal: +res }, frameRate: { ideal: +fps } };
+
+    try {
+      s.chunks = []; s.chunkCount = 0;
+      s.screenStream = null; s.cameraStream = null;
+
+      // get streams
+      if (s.mode === 'screen' || s.mode === 'pip') {
+        s.screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: vidConstraints,
+          audio: document.getElementById('sysAudioToggle').checked
+        });
+      }
+      if (s.mode === 'camera' || s.mode === 'pip') {
+        s.cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: vidConstraints,
+          audio: document.getElementById('micToggle').checked
+        });
+      }
+
+      // audio mixing
+      s.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const dest = s.audioCtx.createMediaStreamDestination();
+
+      if (s.screenStream && s.screenStream.getAudioTracks().length) {
+        const sysSource = s.audioCtx.createMediaStreamSource(s.screenStream);
+        s.sysGain = s.audioCtx.createGain();
+        s.sysGain.gain.value = document.getElementById('sysVolSlider').value / 100;
+        sysSource.connect(s.sysGain).connect(dest);
+      }
+      if (s.cameraStream && s.cameraStream.getAudioTracks().length) {
+        const micSource = s.audioCtx.createMediaStreamSource(s.cameraStream);
+        s.micGain = s.audioCtx.createGain();
+        s.micGain.gain.value = document.getElementById('micVolSlider').value / 100;
+        s.analyser = s.audioCtx.createAnalyser();
+        s.analyser.fftSize = 256;
+        micSource.connect(s.micGain).connect(s.analyser).connect(dest);
+      } else if (s.screenStream && s.screenStream.getAudioTracks().length) {
+        // fallback: use sys stream for analyser
+        if (!s.analyser) {
+          const sysSource2 = s.audioCtx.createMediaStreamSource(s.screenStream);
+          s.analyser = s.audioCtx.createAnalyser();
+          s.analyser.fftSize = 256;
+          sysSource2.connect(s.analyser);
+        }
+      }
+      if (document.getElementById('micToggle').checked && !(s.cameraStream && s.cameraStream.getAudioTracks().length)) {
+        try {
+          const micOnlyStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const micSource = s.audioCtx.createMediaStreamSource(micOnlyStream);
+          s.micGain = s.audioCtx.createGain();
+          s.micGain.gain.value = document.getElementById('micVolSlider').value / 100;
+          s.analyser = s.audioCtx.createAnalyser();
+          s.analyser.fftSize = 256;
+          micSource.connect(s.micGain).connect(s.analyser).connect(dest);
+        } catch(_) {}
+      }
+
+      // build mixed stream
+      const videoTracks = s.screenStream ? s.screenStream.getVideoTracks()
+                         : s.cameraStream ? s.cameraStream.getVideoTracks() : [];
+      s.mixedStream = new MediaStream([...videoTracks, ...dest.stream.getAudioTracks()]);
+
+      // preview
+      const previewVid = document.getElementById('previewVideo');
+      previewVid.srcObject = s.screenStream || s.cameraStream;
+      previewVid.classList.remove('hidden');
+      document.getElementById('previewPlaceholder').classList.add('hidden');
+
+      // pip
+      if (s.mode === 'pip' && s.cameraStream) {
+        const pipVid = document.getElementById('pipVideo');
+        pipVid.srcObject = s.cameraStream;
+        document.getElementById('pipContainer').classList.remove('hidden');
+      }
+
+      // annotation canvas
+      const ac = document.getElementById('annotCanvas');
+      const pc = document.getElementById('previewContainer');
+      ac.width = pc.offsetWidth; ac.height = pc.offsetHeight;
+      ac.classList.remove('hidden');
+      ac.style.pointerEvents = 'auto';
+
+      // watermark
+      if (document.getElementById('watermarkToggle').checked) {
+        const wm = document.getElementById('watermarkOverlay');
+        wm.textContent = document.getElementById('watermarkText').value;
+        wm.classList.remove('hidden');
+      }
+
+      // MediaRecorder
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9' : 'video/webm';
+      s.mediaRecorder = new MediaRecorder(s.mixedStream, {
+        mimeType,
+        videoBitsPerSecond: +res >= 2160 ? 12_000_000 : +res >= 1080 ? 8_000_000 : 4_000_000
+      });
+
+      s.mediaRecorder.ondataavailable = e => {
+        if (e.data && e.data.size > 0) {
+          s.chunks.push(e.data);
+          s.chunkCount++;
+          document.getElementById('chunkStatus').textContent = `Chunks: ${s.chunkCount}`;
+          if (s.chunkCount % 4 === 0) this.saveChunksToIDB();
+        }
+      };
+      s.mediaRecorder.onstop = () => this.onRecordingStop();
+      s.mediaRecorder.start(2000); // every 2s
+
+      // state UI
+      s.recording = true; s.paused = false;
+      s.recStartTime = Date.now();
+      this.startTimer();
+      this.updateRecordingUI(true);
+      document.getElementById('floatingToolbar').style.display = 'flex';
+      document.getElementById('recBadge').classList.remove('hidden');
+
+      // visualizer
+      if (s.analyser) this.startViz();
+
+      // cursor fx
+      if (document.getElementById('cursorFxToggle').checked) this.startCursorFx();
+
+      // stream ended (user closed share)
+      if (s.screenStream) {
+        s.screenStream.getVideoTracks()[0].addEventListener('ended', () => {
+          if (s.recording) this.stopRecording();
+        });
+      }
+
+      // transcript
+      if (document.getElementById('transcriptToggle').checked) this.startTranscript();
+
+      this.setStatus('Recording…');
+      document.getElementById('bitrateStatus').textContent =
+        `Bitrate: ${Math.round((s.mediaRecorder.videoBitsPerSecond||4_000_000)/1000)}kbps`;
+
+    } catch(err) {
+      console.error(err);
+      this.setStatus('Error: ' + err.message);
+    }
+  }
+
+  // ── STOP ──
+  static stopRecording() {
+    const s = this.state;
+    if (!s.recording && !s.paused) return;
+    s.recording = false; s.paused = false;
+    if (s.mediaRecorder && s.mediaRecorder.state !== 'inactive') s.mediaRecorder.stop();
+    [s.screenStream, s.cameraStream, s.mixedStream].forEach(st => { if(st) st.getTracks().forEach(t=>t.stop()); });
+    clearInterval(s.recTimerInterval);
+    document.getElementById('floatingToolbar').style.display = 'none';
+    document.getElementById('recBadge').classList.add('hidden');
+    cancelAnimationFrame(s.vizAnimId);
+    cancelAnimationFrame(s.cursorFxAnimId);
+    document.getElementById('laserDot').style.display = 'none';
+    if (s.audioCtx) { s.audioCtx.close(); s.audioCtx = null; }
+    if (s.recognition) { try { s.recognition.stop(); } catch(_){} }
+    this.setStatus('Processing recording…');
+  }
+
+  // ── PAUSE ──
+  static togglePause() {
+    const s = this.state;
+    if (!s.recording) return;
+    if (s.paused) {
+      s.mediaRecorder.resume();
+      s.paused = false;
+      s.recStartTime = Date.now() - s.recSeconds * 1000;
+      this.startTimer();
+      document.getElementById('tbPause').innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5"></i>`;
+      document.getElementById('btnPause').innerHTML = `<i data-lucide="pause" class="w-4 h-4"></i> Pause`;
+    } else {
+      s.mediaRecorder.pause();
+      s.paused = true;
+      clearInterval(s.recTimerInterval);
+      document.getElementById('tbPause').innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i>`;
+      document.getElementById('btnPause').innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Resume`;
+    }
+    lucide.createIcons();
+  }
+
+  // ── ONSTOP ──
+  static onRecordingStop() {
+    const s = this.state;
+    const mimeType = s.mediaRecorder ? s.mediaRecorder.mimeType : 'video/webm';
+    s.recordingBlob = new Blob(s.chunks, { type: mimeType });
+    s.recordingUrl = URL.createObjectURL(s.recordingBlob);
+    this.clearIDB();
+    this.openEditor(s.recordingUrl, s.recordingBlob.size);
+    this.updateRecordingUI(false);
+    this.setStatus('Recording complete — edit or download below');
+  }
+
+  // ── TIMER ──
+  static startTimer() {
+    const s = this.state;
+    clearInterval(s.recTimerInterval);
+    s.recTimerInterval = setInterval(() => {
+      s.recSeconds = Math.floor((Date.now() - s.recStartTime) / 1000);
+      const m = String(Math.floor(s.recSeconds/60)).padStart(2,'0');
+      const sec = String(s.recSeconds%60).padStart(2,'0');
+      const t = `${m}:${sec}`;
+      document.getElementById('recTimer').textContent = t;
+      document.getElementById('recTimerBadge').textContent = t;
+    }, 500);
+  }
+
+  // ── RECORDING UI ──
+  static updateRecordingUI(active) {
+    document.getElementById('btnRecord').classList.toggle('hidden', active);
+    document.getElementById('btnPause').classList.toggle('hidden', !active);
+    document.getElementById('btnStop').classList.toggle('hidden', !active);
+  }
+
+  // ── AUDIO VISUALIZER ──
+  static loadVizCanvas() {
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = canvas.offsetWidth * devicePixelRatio;
+    canvas.height = canvas.offsetHeight * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+    // idle flat line
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.offsetHeight/2);
+    ctx.lineTo(canvas.offsetWidth, canvas.offsetHeight/2);
+    ctx.strokeStyle = 'rgba(79,142,247,0.3)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  static startViz() {
+    const s = this.state;
+    if (!s.analyser) return;
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = canvas.offsetWidth * devicePixelRatio;
+    canvas.height = canvas.offsetHeight * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+    const W = canvas.offsetWidth, H = canvas.offsetHeight;
+    const bufLen = s.analyser.frequencyBinCount;
+    const dataArr = new Uint8Array(bufLen);
+
+    const draw = () => {
+      s.vizAnimId = requestAnimationFrame(draw);
+      s.analyser.getByteTimeDomainData(dataArr);
+      ctx.clearRect(0,0,W,H);
+      const grad = ctx.createLinearGradient(0,H,0,0);
+      grad.addColorStop(0,'rgba(0,232,122,0.8)');
+      grad.addColorStop(1,'rgba(79,142,247,0.8)');
+      ctx.beginPath();
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      const sliceW = W / bufLen;
+      let x = 0;
+      for (let i=0; i<bufLen; i++) {
+        const v = dataArr[i]/128.0;
+        const y = v * H / 2;
+        i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+        x += sliceW;
+      }
+      ctx.lineTo(W, H/2);
+      ctx.stroke();
+    };
+    draw();
+  }
+
+  // ── CURSOR FX ──
+  static startCursorFx() {
+    const s = this.state;
+    const pc = document.getElementById('previewContainer');
+    const canvas = document.getElementById('cursorCanvas');
+    canvas.classList.remove('hidden');
+    canvas.width = pc.offsetWidth; canvas.height = pc.offsetHeight;
+    const ctx = canvas.getContext('2d');
+    let mx=0, my=0;
+
+    const move = e => {
+      const r = pc.getBoundingClientRect();
+      mx = e.clientX - r.left; my = e.clientY - r.top;
+    };
+    pc.addEventListener('mousemove', move);
+
+    const draw = () => {
+      s.cursorFxAnimId = requestAnimationFrame(draw);
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      const g = ctx.createRadialGradient(mx,my,0,mx,my,30);
+      g.addColorStop(0,'rgba(255,230,100,0.3)');
+      g.addColorStop(1,'rgba(255,230,100,0)');
+      ctx.beginPath();
+      ctx.arc(mx,my,30,0,Math.PI*2);
+      ctx.fillStyle = g;
+      ctx.fill();
+    };
+    draw();
+  }
+
+  // ── CLICK RIPPLE ──
+  static setupRipple() {
+    document.addEventListener('click', e => {
+      if (!document.getElementById('rippleToggle').checked) return;
+      const el = document.createElement('div');
+      el.className = 'click-ripple';
+      el.style.left = e.clientX+'px'; el.style.top = e.clientY+'px';
+      document.body.appendChild(el);
+      el.addEventListener('animationend', () => el.remove());
+    });
+  }
+
+  // ── SCREENSHOT ──
+  static takeScreenshot() {
+    const video = document.getElementById('previewVideo');
+    if (video.srcObject === null && !this.state.recording) {
+      this.setStatus('No preview to screenshot — start recording first'); return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 1280; canvas.height = video.videoHeight || 720;
+    canvas.getContext('2d').drawImage(video,0,0);
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `nexra-screenshot-${Date.now()}.png`;
+    a.click();
+    this.setStatus('Screenshot saved!');
+  }
+
+  // ── INDEXEDDB ──
+  static openDB() {
+    const req = indexedDB.open('NexraDB', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('chunks', { autoIncrement: true });
+    req.onsuccess = e => {
+      this.state.db = e.target.result;
+      this.checkRecovery();
+    };
+    req.onerror = () => console.warn('IndexedDB unavailable');
+  }
+
+  static saveChunksToIDB() {
+    const db = this.state.db;
+    if (!db) return;
+    const tx = db.transaction('chunks','readwrite');
+    const store = tx.objectStore('chunks');
+    store.clear();
+    this.state.chunks.forEach(c => store.add(c));
+    document.getElementById('recoveryText').textContent = `${this.state.chunks.length} chunks auto-saved`;
+    this.updateStorage();
+  }
+
+  static clearIDB() {
+    const db = this.state.db;
+    if (!db) return;
+    const tx = db.transaction('chunks','readwrite');
+    tx.objectStore('chunks').clear();
+    document.getElementById('recoveryText').textContent = 'No saved chunks';
+    document.getElementById('btnRecover').classList.add('hidden');
+  }
+
+  static checkRecovery() {
+    const db = this.state.db;
+    if (!db) return;
+    const tx = db.transaction('chunks','readonly');
+    const req = tx.objectStore('chunks').count();
+    req.onsuccess = e => {
+      if (e.target.result > 0) {
+        document.getElementById('recoveryText').textContent = `${e.target.result} recoverable chunks found`;
+        document.getElementById('btnRecover').classList.remove('hidden');
+        document.getElementById('btnRecover').addEventListener('click', () => this.recoverRecording());
+      }
+    };
+  }
+
+  static recoverRecording() {
+    const db = this.state.db;
+    if (!db) return;
+    const chunks = [];
+    const tx = db.transaction('chunks','readonly');
+    const store = tx.objectStore('chunks');
+    store.openCursor().onsuccess = e => {
+      const cursor = e.target.result;
+      if (cursor) { chunks.push(cursor.value); cursor.continue(); }
+      else {
+        if (chunks.length) {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          this.openEditor(url, blob.size);
+          this.setStatus('Recovered recording loaded in editor');
+        }
+      }
+    };
+  }
+
+  // ── STORAGE INDICATOR ──
+  static updateStorage() {
+    if (!navigator.storage || !navigator.storage.estimate) return;
+    navigator.storage.estimate().then(({ usage, quota }) => {
+      const pct = (usage/quota*100).toFixed(1);
+      document.getElementById('storageText').textContent = `Storage: ${pct}%`;
+    });
+  }
+
+  // ── TRANSCRIPT ──
+  static setupTranscript() {
+    document.getElementById('transcriptToggle').addEventListener('change', e => {
+      if (e.target.checked && this.state.recording) this.startTranscript();
+      else if (!e.target.checked && this.state.recognition) { try { this.state.recognition.stop(); } catch(_){} }
+    });
+  }
+
+  static startTranscript() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { document.getElementById('transcriptBox').textContent = 'Speech recognition not supported in this browser.'; return; }
+    const r = new SR();
+    r.continuous = true; r.interimResults = true;
+    this.state.recognition = r;
+    const box = document.getElementById('transcriptBox');
+    box.innerHTML = '';
+    r.onresult = e => {
+      let transcript = '';
+      for (let i=e.resultIndex; i<e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        transcript += `<span class="${e.results[i].isFinal ? 'text-ink-800' : 'text-ink-400 italic'}">${t}</span> `;
+      }
+      box.innerHTML = (box.innerHTML || '') + transcript;
+      box.scrollTop = box.scrollHeight;
+    };
+    r.onerror = () => {};
+    r.start();
+  }
+
+  // ── EDITOR ──
+  static openEditor(url, size) {
+    document.getElementById('dashView').classList.add('hidden');
+    const ev = document.getElementById('editorView');
+    ev.classList.remove('hidden');
+    ev.classList.add('flex');
+
+    const vid = document.getElementById('editorVideo');
+    vid.src = url;
+    this.state.recordingUrl = url;
+
+    // info
+    vid.onloadedmetadata = () => {
+      const dur = vid.duration;
+      document.getElementById('infoDuration').textContent = this.formatTime(dur);
+      document.getElementById('trimEndLabel').textContent = this.formatTime(dur);
+      document.getElementById('infoSize').textContent = this.formatBytes(size);
+      document.getElementById('infoChunks').textContent = this.state.chunkCount;
+      document.getElementById('trimEnd').value = 100;
+      this.updateTrimTrack();
+    };
+
+    // speed
+    document.getElementById('speedSelect').addEventListener('change', e => {
+      vid.playbackRate = parseFloat(e.target.value);
+    });
+  }
+
+  static setupEditorUI() {
+    document.getElementById('btnDownload').addEventListener('click', () => this.downloadRecording());
+    document.getElementById('btnNewRec').addEventListener('click', () => {
+      document.getElementById('editorView').classList.add('hidden');
+      document.getElementById('editorView').classList.remove('flex');
+      document.getElementById('dashView').classList.remove('hidden');
+      document.getElementById('previewVideo').srcObject = null;
+      document.getElementById('previewVideo').classList.add('hidden');
+      document.getElementById('previewPlaceholder').classList.remove('hidden');
+      document.getElementById('pipContainer').classList.add('hidden');
+      document.getElementById('annotCanvas').classList.add('hidden');
+      document.getElementById('watermarkOverlay').classList.add('hidden');
+      document.getElementById('cursorCanvas').classList.add('hidden');
+      document.getElementById('annotCanvas').getContext('2d').clearRect(0,0,9999,9999);
+      this.state.recording = false; this.state.paused = false;
+      this.state.recSeconds = 0;
+      this.setStatus('Ready — Choose a mode to begin');
+      document.getElementById('chunkStatus').textContent = 'Chunks: 0';
+      document.getElementById('bitrateStatus').textContent = 'Bitrate: —';
+    });
+    document.getElementById('btnApplyTrim').addEventListener('click', () => this.applyTrim());
+    document.getElementById('btnExportGif').addEventListener('click', () => this.exportGif());
+
+    const trimStart = document.getElementById('trimStart');
+    const trimEnd = document.getElementById('trimEnd');
+    const vid = document.getElementById('editorVideo');
+
+    trimStart.addEventListener('input', () => {
+      const start = (trimStart.value / 100) * (vid.duration || 0);
+      document.getElementById('trimStartLabel').textContent = this.formatTime(start);
+      if (+trimStart.value >= +trimEnd.value) trimStart.value = +trimEnd.value - 0.1;
+      this.updateTrimTrack();
+    });
+    trimEnd.addEventListener('input', () => {
+      const end = (trimEnd.value / 100) * (vid.duration || 0);
+      document.getElementById('trimEndLabel').textContent = this.formatTime(end);
+      if (+trimEnd.value <= +trimStart.value) trimEnd.value = +trimStart.value + 0.1;
+      this.updateTrimTrack();
+    });
+  }
+
+  static updateTrimTrack() {
+    const s = document.getElementById('trimStart').value + '%';
+    const e = document.getElementById('trimEnd').value + '%';
+    document.getElementById('timelineTrack').style.setProperty('--trim-start', s);
+    document.getElementById('timelineTrack').style.setProperty('--trim-end', e);
+  }
+
+  static applyTrim() {
+    const vid = document.getElementById('editorVideo');
+    const dur = vid.duration;
+    const start = (document.getElementById('trimStart').value / 100) * dur;
+    const end   = (document.getElementById('trimEnd').value / 100) * dur;
+    vid.currentTime = start;
+    // Just preview the trim region; true frame-accurate trim requires FFmpeg/server
+    this.setStatus(`Trim preview: ${this.formatTime(start)} → ${this.formatTime(end)} (download exports full clip)`);
+  }
+
+  static downloadRecording() {
+    if (!this.state.recordingUrl) return;
+    const a = document.createElement('a');
+    a.href = this.state.recordingUrl;
+    a.download = (document.getElementById('filenameInput').value || 'nexra-recording') + '.webm';
+    a.click();
+    this.setStatus('Download started!');
+  }
+
+  static exportGif() {
+    this.setStatus('GIF export requires server-side processing (FFmpeg). Download WebM and convert with ffmpeg -i recording.webm output.gif');
+  }
+
+  // ── HOTKEYS ──
+  static setupHotkeys() {
+    document.addEventListener('keydown', e => {
+      // Skip if focus is on input
+      if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+
+      const s = this.state;
+      if (e.altKey && e.key.toLowerCase() === 'c') { e.preventDefault(); this.takeScreenshot(); return; }
+      if (e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); this.startWithCountdown(); return; }
+      if (e.altKey && e.key.toLowerCase() === 'x') { e.preventDefault(); this.stopRecording(); return; }
+
+      switch(e.key.toLowerCase()) {
+        case 'r': if (!s.recording) this.startWithCountdown(); break;
+        case 's': if (s.recording) this.stopRecording(); break;
+        case 'p': if (s.recording) this.togglePause(); break;
+        case 'd':
+          if (s.recording) {
+            s.drawMode = !s.drawMode;
+            if (s.drawMode) document.getElementById('tbPen').click();
+            else {
+              document.querySelectorAll('.annot-btn').forEach(b => b.classList.remove('active'));
+              s.currentTool = 'pen';
+            }
+          }
+          break;
+        case 'l':
+          if (s.recording) document.getElementById('tbLaser').click();
+          break;
+        case 'escape':
+          if (s.laserMode || s.drawMode) {
+            document.querySelectorAll('.annot-btn').forEach(b => b.classList.remove('active'));
+            s.drawMode = false; s.laserMode = false;
+            document.getElementById('laserDot').style.display = 'none';
+          }
+          break;
+      }
+    });
+
+    // Hotkeys modal
+    document.getElementById('showHotkeys').addEventListener('click', () => {
+      const m = document.getElementById('hotkeysModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      lucide.createIcons();
+    });
+    document.getElementById('closeHotkeys').addEventListener('click', () => {
+      const m = document.getElementById('hotkeysModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+    document.getElementById('hotkeysModal').addEventListener('click', e => {
+      if (e.target === document.getElementById('hotkeysModal')) {
+        document.getElementById('hotkeysModal').classList.add('hidden');
+        document.getElementById('hotkeysModal').classList.remove('flex');
+      }
+    });
+  }
+
+  // ── UTILS ──
+  static setStatus(msg) {
+    document.getElementById('statusText').textContent = msg;
+  }
+
+  static formatTime(s) {
+    if (!s || isNaN(s)) return '0.0s';
+    const m = Math.floor(s/60);
+    const sec = (s%60).toFixed(1);
+    return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+  }
+
+  static formatBytes(b) {
+    if (b < 1024) return b+'B';
+    if (b < 1024*1024) return (b/1024).toFixed(1)+'KB';
+    return (b/(1024*1024)).toFixed(2)+'MB';
+  }
+}
+
+// Re-render icons after dynamic content
+const observer = new MutationObserver(() => lucide.createIcons());
+observer.observe(document.body, { childList:true, subtree:true, attributes:false });
+</script>
+</body>
+</html>
